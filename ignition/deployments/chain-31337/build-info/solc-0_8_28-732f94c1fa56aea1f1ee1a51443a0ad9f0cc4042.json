@@ -1,0 +1,39 @@
+{
+  "_format": "hh3-sol-build-info-1",
+  "id": "solc-0_8_28-732f94c1fa56aea1f1ee1a51443a0ad9f0cc4042",
+  "solcVersion": "0.8.28",
+  "solcLongVersion": "0.8.28+commit.7893614a",
+  "userSourceNameMap": {
+    "contracts/CertificateRegistry.sol": "project/contracts/CertificateRegistry.sol"
+  },
+  "input": {
+    "language": "Solidity",
+    "settings": {
+      "evmVersion": "cancun",
+      "optimizer": {
+        "enabled": true,
+        "runs": 200
+      },
+      "outputSelection": {
+        "*": {
+          "": [
+            "ast"
+          ],
+          "*": [
+            "abi",
+            "evm.bytecode",
+            "evm.deployedBytecode",
+            "evm.methodIdentifiers",
+            "metadata"
+          ]
+        }
+      },
+      "remappings": []
+    },
+    "sources": {
+      "project/contracts/CertificateRegistry.sol": {
+        "content": "// SPDX-License-Identifier: MIT\r\npragma solidity ^0.8.28;\r\n\r\ncontract CertificateRegistry {\r\n\r\n    struct Certificate {\r\n        bytes32 pdfHash;\r\n        string studentName;\r\n        string studentId;\r\n        string courseName;\r\n        string institutionName;\r\n        string grade;\r\n        uint256 issuedAt;\r\n        bool isValid;\r\n        address issuedBy;\r\n    }\r\n\r\n    address public owner;\r\n    mapping(bytes32 => Certificate) private certificates;\r\n    mapping(address => bool) public authorizedIssuers;\r\n    uint256 public totalCertificates;\r\n\r\n    event CertificateIssued(\r\n        bytes32 indexed certHash,\r\n        bytes32 pdfHash,\r\n        string studentName,\r\n        string courseName,\r\n        string institutionName,\r\n        uint256 issuedAt\r\n    );\r\n\r\n    event CertificateRevoked(bytes32 indexed certHash);\r\n\r\n    modifier onlyOwner() {\r\n        require(msg.sender == owner, \"Not owner\");\r\n        _;\r\n    }\r\n\r\n    modifier onlyAuthorized() {\r\n        require(authorizedIssuers[msg.sender] || msg.sender == owner, \"Not authorized\");\r\n        _;\r\n    }\r\n\r\n    constructor() {\r\n        owner = msg.sender;\r\n        authorizedIssuers[msg.sender] = true;\r\n    }\r\n\r\n    function addIssuer(address issuer) public onlyOwner {\r\n        authorizedIssuers[issuer] = true;\r\n    }\r\n\r\n    // Store hash on blockchain\r\n    function issueCertificate(\r\n        bytes32 pdfHash,\r\n        string memory studentName,\r\n        string memory studentId,\r\n        string memory courseName,\r\n        string memory institutionName,\r\n        string memory grade,\r\n        string memory uniqueId\r\n    ) public onlyAuthorized returns (bytes32) {\r\n\r\n        bytes32 certHash = keccak256(abi.encodePacked(\r\n            pdfHash, studentName, courseName, institutionName, uniqueId\r\n        ));\r\n\r\n        require(!certificates[certHash].isValid, \"Already exists\");\r\n\r\n        certificates[certHash] = Certificate({\r\n            pdfHash: pdfHash,\r\n            studentName: studentName,\r\n            studentId: studentId,\r\n            courseName: courseName,\r\n            institutionName: institutionName,\r\n            grade: grade,\r\n            issuedAt: block.timestamp,\r\n            isValid: true,\r\n            issuedBy: msg.sender\r\n        });\r\n\r\n        totalCertificates++;\r\n\r\n        emit CertificateIssued(\r\n            certHash, pdfHash, studentName,\r\n            courseName, institutionName, block.timestamp\r\n        );\r\n\r\n        return certHash;\r\n    }\r\n\r\n    // Retrieve hash from blockchain\r\n    function verifyCertificate(bytes32 certHash) public view returns (\r\n        bool isValid,\r\n        bytes32 pdfHash,\r\n        string memory studentName,\r\n        string memory studentId,\r\n        string memory courseName,\r\n        string memory institutionName,\r\n        string memory grade,\r\n        uint256 issuedAt\r\n    ) {\r\n        Certificate memory cert = certificates[certHash];\r\n        return (\r\n            cert.isValid,\r\n            cert.pdfHash,\r\n            cert.studentName,\r\n            cert.studentId,\r\n            cert.courseName,\r\n            cert.institutionName,\r\n            cert.grade,\r\n            cert.issuedAt\r\n        );\r\n    }\r\n\r\n    // Check if uploaded PDF hash matches stored hash\r\n    function verifyPdfHash(bytes32 certHash, bytes32 uploadedPdfHash) public view returns (bool) {\r\n        Certificate memory cert = certificates[certHash];\r\n        return cert.isValid && cert.pdfHash == uploadedPdfHash;\r\n    }\r\n\r\n    function revokeCertificate(bytes32 certHash) public onlyAuthorized {\r\n        require(certificates[certHash].isValid, \"Not found\");\r\n        certificates[certHash].isValid = false;\r\n        emit CertificateRevoked(certHash);\r\n    }\r\n}\r\n"
+      }
+    }
+  }
+}
